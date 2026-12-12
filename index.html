@@ -374,13 +374,23 @@ footer .fb:hover{color:var(--red)}
         _replyto:email,
         _template:'table'
       })
-    }).then(function(r){return r.json().then(function(d){if(!r.ok||String(d.success)!=='true')throw new Error(d.message||'Send failed')})})
+    }).then(function(r){
+      return r.json().catch(function(){return {}}).then(function(d){
+        if(r.ok&&String(d.success)==='true')return;
+        var err=new Error(d.message||('HTTP '+r.status));err.server=true;throw err;
+      });
+    })
     .then(function(){
       form.reset();
       show('note info','Thanks, '+first+'! Your message was sent. We’ll get back to you soon.');
     })
-    .catch(function(){
-      show('note','Sorry, your message couldn’t be sent. Please call 803-200-1144 or email rocketfireworksllc@gmail.com.');
+    .catch(function(err){
+      console.error('Contact form:',err.message);
+      if(/activat/i.test(err.message)){
+        show('note info','This form is being set up. An activation email was sent to rocketfireworksllc@gmail.com \u2014 once the link in it is clicked, messages will go through. In the meantime, please call 803-200-1144.');
+        return;
+      }
+      show('note','Sorry, your message couldn\u2019t be sent'+(err.server?' ('+err.message+')':'')+'. Please call 803-200-1144 or email rocketfireworksllc@gmail.com.');
     })
     .then(function(){sendBtn.disabled=false;sendBtn.textContent='Send message'});
   });
