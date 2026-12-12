@@ -305,6 +305,7 @@ footer .fb:hover{color:var(--red)}
         </div>
         <label>Email *<input id="fEmail" type="email" autocomplete="email"></label>
         <label>Message<textarea id="fMsg" rows="5" placeholder="Event date, what you’re planning, or any questions"></textarea></label>
+        <input id="fHoney" name="_honey" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
         <p class="note" id="fNote" role="status" hidden></p>
         <button class="btn btn-primary" type="submit">Send message</button>
       </form>
@@ -348,22 +349,40 @@ footer .fb:hover{color:var(--red)}
     btn.setAttribute('aria-expanded',open?'true':'false');
   });
 
-  // contact form: opens the visitor\u2019s email app with the message filled in
+  // contact form: sends the message to rocketfireworksllc@gmail.com through FormSubmit
   var form=document.getElementById('contactForm'),note=document.getElementById('fNote');
+  var sendBtn=form.querySelector('button[type="submit"]');
+  function show(cls,text){note.hidden=false;note.className=cls;note.textContent=text}
   form.addEventListener('submit',function(e){
     e.preventDefault();
-    var first=document.getElementById('fFirst').value.trim(),email=document.getElementById('fEmail').value.trim();
-    note.hidden=false;
-    if(!first||!email){
-      note.className='note';
-      note.textContent='Please add your first name and email.';
-      return;
-    }
-    var last=document.getElementById('fLast').value.trim(),msg=document.getElementById('fMsg').value;
-    var body=encodeURIComponent(msg+'\n\n\u2014 '+first+' '+last+'\n'+email);
-    window.location.href='mailto:rocketfireworksllc@gmail.com?subject='+encodeURIComponent('Website inquiry from '+first)+'&body='+body;
-    note.className='note info';
-    note.textContent='Your email app should open with your message ready to send. If it doesn\u2019t, call 803-200-1144 or email rocketfireworksllc@gmail.com.';
+    var first=document.getElementById('fFirst').value.trim(),
+        last=document.getElementById('fLast').value.trim(),
+        email=document.getElementById('fEmail').value.trim(),
+        msg=document.getElementById('fMsg').value.trim();
+    if(!first||!email){show('note','Please add your first name and email.');return}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){show('note','Please check your email address.');return}
+    if(document.getElementById('fHoney').value)return; // bot filled the hidden field
+    sendBtn.disabled=true;sendBtn.textContent='Sending…';
+    fetch('https://formsubmit.co/ajax/rocketfireworksllc@gmail.com',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','Accept':'application/json'},
+      body:JSON.stringify({
+        name:(first+' '+last).trim(),
+        email:email,
+        message:msg||'(no message)',
+        _subject:'Website inquiry from '+first,
+        _replyto:email,
+        _template:'table'
+      })
+    }).then(function(r){return r.json().then(function(d){if(!r.ok||String(d.success)!=='true')throw new Error(d.message||'Send failed')})})
+    .then(function(){
+      form.reset();
+      show('note info','Thanks, '+first+'! Your message was sent. We’ll get back to you soon.');
+    })
+    .catch(function(){
+      show('note','Sorry, your message couldn’t be sent. Please call 803-200-1144 or email rocketfireworksllc@gmail.com.');
+    })
+    .then(function(){sendBtn.disabled=false;sendBtn.textContent='Send message'});
   });
 
   // hero fireworks
